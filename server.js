@@ -140,7 +140,11 @@ async function fire(text) {
 
 const server = http.createServer((req, res) => {
   if (req.method === 'GET') { res.writeHead(200); return res.end('ok'); }
-  if (req.method !== 'POST' || req.url !== '/telegram') { res.writeHead(404); return res.end(); }
+  // Two bots, one relay: /telegram is the public bot @lumisshinebot (Alena and other people),
+  // /telegram-personal is the personal bot @lumisumbrabot (Dima only).
+  const BOTS = { '/telegram': 'public bot @lumisshinebot', '/telegram-personal': 'personal bot @lumisumbrabot' };
+  const via = BOTS[req.url];
+  if (req.method !== 'POST' || !via) { res.writeHead(404); return res.end(); }
   if (!WEBHOOK_SECRET || req.headers['x-telegram-bot-api-secret-token'] !== WEBHOOK_SECRET) {
     res.writeHead(401); return res.end();
   }
@@ -152,13 +156,16 @@ const server = http.createServer((req, res) => {
     try { update = JSON.parse(body); } catch { return; }
     if (!remember(update.update_id)) return;
     if (!ROUTINE_FIRE_URL || !ROUTINE_TOKEN) { console.log('routine not configured'); return; }
-    if (String(chatOf(update)) === String(ALLOWED_CHAT_ID)) return fire(buildText(update));
-    // Someone else wrote to the bot: pass it on only so that Lumi can tell Dima.
+    const head = `Bot: ${via}. Reply through this same bot.\n`;
+    if (String(chatOf(update)) === String(ALLOWED_CHAT_ID)) return fire(head + buildText(update));
+    // The personal bot serves Dima only: anything from anyone else is dropped.
+    if (req.url === '/telegram-personal') return;
+    // Someone else wrote to the public bot: pass it on only so that Lumi can tell Dima.
     const m = update.message;
     if (!m || !m.chat || m.chat.type !== 'private' || !othersBudget()) return;
     const who = [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ');
     const r = m.reply_to_message;
-    fire(['Telegram message from ANOTHER PERSON, not Dima. Do not reply to this person unless the inbox spec ' +
+    fire([`Bot: ${via}.`, 'Telegram message from ANOTHER PERSON, not Dima. Do not reply to this person unless the inbox spec ' +
       '(section "Messages from other people") allows it for this exact reply; otherwise only tell Dima.',
       `chat_id: ${m.chat.id}`, `name: ${who}`, `username: ${(m.from && m.from.username) || ''}`,
       `message_id: ${m.message_id}`,
