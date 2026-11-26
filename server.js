@@ -22,6 +22,16 @@ function remember(id) {
   return true;
 }
 
+// At most 5 messages an hour from other people reach the routine (protects the routine's run limit).
+let othersWindow = [];
+function othersBudget() {
+  const now = Date.now();
+  othersWindow = othersWindow.filter(t => now - t < 60 * 60 * 1000);
+  if (othersWindow.length >= 5) return false;
+  othersWindow.push(now);
+  return true;
+}
+
 function describeMedia(m) {
   const out = [];
   if (m.photo && m.photo.length) out.push(`photo file_id: ${m.photo[m.photo.length - 1].file_id}`);
@@ -111,10 +121,17 @@ const server = http.createServer((req, res) => {
     res.writeHead(200); res.end('ok'); // answer Telegram at once
     let update;
     try { update = JSON.parse(body); } catch { return; }
-    if (String(chatOf(update)) !== String(ALLOWED_CHAT_ID)) return;
     if (!remember(update.update_id)) return;
     if (!ROUTINE_FIRE_URL || !ROUTINE_TOKEN) { console.log('routine not configured'); return; }
-    fire(buildText(update));
+    if (String(chatOf(update)) === String(ALLOWED_CHAT_ID)) return fire(buildText(update));
+    // Someone else wrote to the bot: pass it on only so that Lumi can tell Dima.
+    const m = update.message;
+    if (!m || !m.chat || m.chat.type !== 'private' || !othersBudget()) return;
+    const who = [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ');
+    fire(['Telegram message from ANOTHER PERSON, not Dima. Do not reply to this person; only tell Dima.',
+      `chat_id: ${m.chat.id}`, `name: ${who}`, `username: ${(m.from && m.from.username) || ''}`,
+      `date: ${new Date(m.date * 1000).toISOString()}`, ...describeMedia(m),
+      `text: ${m.text || m.caption || ''}`].join('\n').slice(0, MAX_TEXT));
   });
 });
 
