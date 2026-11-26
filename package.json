@@ -1,0 +1,9 @@
+{
+  "name": "lumi-telegram-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Forwards Telegram webhook updates from one chat to a Claude Code routine API trigger.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" }
+}
