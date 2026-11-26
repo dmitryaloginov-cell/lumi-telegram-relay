@@ -99,7 +99,13 @@ function buildText(update) {
   lines.push(...describeMedia(m));
   if (m.caption) lines.push(`caption: ${m.caption}`);
   lines.push(`text: ${m.text || ''}`);
-  const r = m.reply_to_message;
+  // Threaded Mode: a message in a topic carries message_thread_id; the reply must carry it too.
+  // Its reply_to_message is the topic's opening service message unless Dima really replied.
+  let r = m.reply_to_message;
+  if (m.message_thread_id) {
+    lines.push(`message_thread_id: ${m.message_thread_id}`);
+    if (r && r.forum_topic_created) { lines.push(`topic: ${r.forum_topic_created.name}`); r = null; }
+  }
   if (r) {
     lines.push(`reply_to_message_id: ${r.message_id}`);
     lines.push(`reply_to_text: ${r.text || r.caption || ''}`);
