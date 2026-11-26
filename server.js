@@ -128,10 +128,15 @@ const server = http.createServer((req, res) => {
     const m = update.message;
     if (!m || !m.chat || m.chat.type !== 'private' || !othersBudget()) return;
     const who = [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ');
-    fire(['Telegram message from ANOTHER PERSON, not Dima. Do not reply to this person; only tell Dima.',
+    const r = m.reply_to_message;
+    fire(['Telegram message from ANOTHER PERSON, not Dima. Do not reply to this person unless the inbox spec ' +
+      '(section "Messages from other people") allows it for this exact reply; otherwise only tell Dima.',
       `chat_id: ${m.chat.id}`, `name: ${who}`, `username: ${(m.from && m.from.username) || ''}`,
+      `message_id: ${m.message_id}`,
       `date: ${new Date(m.date * 1000).toISOString()}`, ...describeMedia(m),
-      `text: ${m.text || m.caption || ''}`].join('\n').slice(0, MAX_TEXT));
+      `text: ${m.text || m.caption || ''}`,
+      ...(r ? [`reply_to_message_id: ${r.message_id}`, `reply_to_text: ${r.text || r.caption || ''}`] : [])
+    ].join('\n').slice(0, MAX_TEXT));
   });
 });
 
