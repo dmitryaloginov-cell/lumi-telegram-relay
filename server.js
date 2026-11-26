@@ -32,12 +32,40 @@ function othersBudget() {
   return true;
 }
 
+// Fields that are already shown elsewhere or carry no content for Lumi.
+const KNOWN = new Set(['message_id', 'message_thread_id', 'from', 'sender_chat', 'chat', 'date', 'edit_date',
+  'text', 'caption', 'entities', 'caption_entities', 'reply_to_message', 'photo', 'document', 'voice', 'video',
+  'video_note', 'sticker', 'animation', 'audio', 'contact', 'location', 'venue', 'poll', 'dice',
+  'forward_origin', 'forward_from', 'forward_from_chat', 'forward_date', 'forward_sender_name',
+  'forward_from_message_id', 'forward_signature', 'quote', 'external_reply', 'media_group_id',
+  'has_media_spoiler', 'link_preview_options', 'is_topic_message', 'is_automatic_forward', 'author_signature']);
+
 function describeMedia(m) {
   const out = [];
   if (m.photo && m.photo.length) out.push(`photo file_id: ${m.photo[m.photo.length - 1].file_id}`);
-  if (m.document) out.push(`document file_id: ${m.document.file_id} name: ${m.document.file_name || ''}`);
+  if (m.document) out.push(`document file_id: ${m.document.file_id} name: ${m.document.file_name || ''} mime: ${m.document.mime_type || ''}`);
   if (m.voice) out.push(`voice file_id: ${m.voice.file_id} duration: ${m.voice.duration}s`);
-  if (m.video) out.push(`video file_id: ${m.video.file_id}`);
+  if (m.video) out.push(`video file_id: ${m.video.file_id} duration: ${m.video.duration}s`);
+  if (m.video_note) out.push(`video_note (round video) file_id: ${m.video_note.file_id} duration: ${m.video_note.duration}s`);
+  if (m.audio) out.push(`audio file_id: ${m.audio.file_id} duration: ${m.audio.duration}s title: ${m.audio.title || ''} performer: ${m.audio.performer || ''}`);
+  if (m.animation) out.push(`animation (gif) file_id: ${m.animation.file_id}`);
+  if (m.sticker) out.push(`sticker emoji: ${m.sticker.emoji || ''} set: ${m.sticker.set_name || ''} file_id: ${m.sticker.file_id}`);
+  if (m.contact) out.push(`contact: ${[m.contact.first_name, m.contact.last_name].filter(Boolean).join(' ')} phone: ${m.contact.phone_number || ''}`);
+  if (m.venue) out.push(`venue: ${m.venue.title || ''}, ${m.venue.address || ''}`);
+  if (m.location) out.push(`location: ${m.location.latitude}, ${m.location.longitude}`);
+  if (m.poll) out.push(`poll: ${m.poll.question} options: ${(m.poll.options || []).map(o => o.text).join(' | ')}`);
+  if (m.dice) out.push(`dice ${m.dice.emoji}: ${m.dice.value}`);
+  if (m.media_group_id) out.push(`media_group_id: ${m.media_group_id} (one of several files sent together)`);
+  const fo = m.forward_origin;
+  if (fo) {
+    const who = (fo.sender_user && [fo.sender_user.first_name, fo.sender_user.last_name].filter(Boolean).join(' '))
+      || fo.sender_user_name || (fo.chat && fo.chat.title) || (fo.sender_chat && fo.sender_chat.title) || '';
+    out.push(`forwarded from: ${who} (${fo.type}), original date: ${fo.date ? new Date(fo.date * 1000).toISOString() : ''}`);
+  }
+  if (m.quote && m.quote.text) out.push(`quoted part of the replied message: ${m.quote.text}`);
+  if (m.external_reply) out.push(`reply to a message from another chat: ${JSON.stringify(m.external_reply).slice(0, 1000)}`);
+  const other = Object.keys(m).filter(k => !KNOWN.has(k));
+  if (other.length) out.push(`other content: ${JSON.stringify(Object.fromEntries(other.map(k => [k, m[k]]))).slice(0, 2000)}`);
   return out;
 }
 
@@ -75,6 +103,7 @@ function buildText(update) {
   if (r) {
     lines.push(`reply_to_message_id: ${r.message_id}`);
     lines.push(`reply_to_text: ${r.text || r.caption || ''}`);
+    lines.push(...describeMedia(r).map(x => `reply_to ${x}`));
   }
   const s = lines.join('\n');
   return s.length > MAX_TEXT ? s.slice(0, MAX_TEXT) + '\n[truncated]' : s;
