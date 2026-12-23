@@ -1,0 +1,7 @@
+{
+  "name": "lumi-telegram-relay-vercel",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Telegram webhook relay as Vercel Functions.",
+  "scripts": { "test": "node --test" }
+}

@@ -182,24 +182,6 @@ const server = http.createServer((req, res) => {
   });
 });
 
-// Render's free plan stops a service after 15 minutes without incoming requests, and since 18.12.2026
-// a Telegram webhook request gets a 502 from Render instead of starting it again. So the service requests its
-// own public address every 10 minutes, day and night: the GitHub schedule that had to start it in the morning
-// ran only twice in the first night (23.12.2026). This takes up to 744 of the workspace's 750 free hours a
-// month, so no other free service may run in the same workspace for long.
-// .github/workflows/wake.yml stays as a backup after a restart.
-const SELF_URL = process.env.RENDER_EXTERNAL_URL;
-const KEEP_AWAKE_MS = 10 * 60 * 1000;
-
-async function keepAwake() {
-  try {
-    const res = await fetch(SELF_URL, { signal: AbortSignal.timeout(30000) });
-    await res.text();
-    if (!res.ok) console.log('keep-awake failed', res.status);
-  } catch (e) { console.log('keep-awake error', e.message); }
-}
-
 if (require.main === module) {
-  server.listen(Number(PORT), () => console.log('relay listening on', PORT, SELF_URL ? '(keep-awake on)' : '(keep-awake off)'));
-  if (SELF_URL) setInterval(keepAwake, KEEP_AWAKE_MS);
+  server.listen(Number(PORT), () => console.log('relay listening on', PORT));
 }
