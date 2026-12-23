@@ -1,8 +1,8 @@
 name: wake relay
-# Starts the relay if Render has stopped it. Hours are UTC and cover 07:00-24:00 Europe/Belgrade in winter and summer.
+# Starts the relay if Render has stopped it. A backup only: GitHub delays and skips scheduled runs.
 on:
   schedule:
-    - cron: '7,22,37,52 5-22 * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 permissions: {}
 jobs:
